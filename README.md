@@ -1,6 +1,6 @@
 # What's Flying Over Me?
 
-Angular 22 web app that shows the aircraft overhead and nearby right now — airline, model, altitude,
+Angular 21 web app (Node 20.19+ or 22.12+) that shows the aircraft overhead and nearby right now — airline, model, altitude,
 direction, distance, "where to look" in the sky, and alerts for interesting aircraft.
 
 ## Run it
