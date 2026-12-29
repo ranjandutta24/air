@@ -46,6 +46,9 @@ export interface ViewAircraft extends Aircraft {
   modelName: string;
   interesting: string[];
   overhead: boolean;
+  /** earlier positions, oldest first */
+  trail: [number, number][];
+  heavy: boolean;
 }
 
 export interface FlightDetails {
@@ -88,7 +91,22 @@ export interface Settings {
   ruleLow: boolean;
   lowFt: number;
   watchlist: string;
+  /** spatial radar blips + sweep ping */
+  radarSound: boolean;
+  ambience: boolean;
+  /** 0..1 master volume */
+  volume: number;
+  sweepSec: number;
+  trails: boolean;
+  view: 'map' | 'sky';
+  sortBy: SortKey;
+  theme: Theme;
 }
+
+export type Theme = 'blue' | 'phosphor';
+
+export type SortKey = 'distance' | 'altitude' | 'speed' | 'approach';
+export type FilterKey = 'all' | 'interesting' | 'climbing' | 'descending' | 'heavy' | 'military';
 
 export const DEFAULT_SETTINGS: Settings = {
   provider: 'auto',
@@ -105,4 +123,30 @@ export const DEFAULT_SETTINGS: Settings = {
   ruleLow: false,
   lowFt: 3000,
   watchlist: '',
+  radarSound: false,
+  ambience: false,
+  volume: 0.6,
+  sweepSec: 4,
+  trails: true,
+  view: 'map',
+  sortBy: 'distance',
+  theme: 'blue',
 };
+
+export interface LogEntry {
+  key: string;
+  name: string;
+  callsign: string;
+  registration: string;
+  typeCode: string;
+  model: string;
+  airline: string;
+  route: string;
+  firstSeen: number;
+  lastSeen: number;
+  closestKm: number;
+  maxAltFt: number;
+  sightings: number;
+  tags: string[];
+  demo: boolean;
+}

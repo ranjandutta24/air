@@ -1,5 +1,9 @@
 import { compass } from '../core/geo';
-import { ViewAircraft } from '../core/models';
+import { signal } from '@angular/core';
+import { Theme, ViewAircraft } from '../core/models';
+
+/** Active theme — read by altColor so computed colours update when the theme changes. */
+export const activeTheme = signal<Theme>('blue');
 
 export const fmt = {
   alt(a: { altFt: number | null; onGround: boolean }): string {
@@ -39,8 +43,12 @@ export const fmt = {
   },
   /** Altitude → colour ramp, low = warm, high = cool. */
   altColor(altFt: number | null, ground = false): string {
-    if (ground || altFt == null) return '#8a93a6';
+    if (ground || altFt == null) return activeTheme() === 'phosphor' ? '#5f8a6c' : '#8a93a6';
     const t = Math.max(0, Math.min(1, altFt / 40000));
+    if (activeTheme() === 'phosphor') {
+      const hue = 48 + t * 124; // amber → lime → green → mint
+      return `hsl(${hue.toFixed(0)} 100% ${(58 - t * 4).toFixed(0)}%)`;
+    }
     const hue = 28 + t * 190; // orange → cyan → blue
     return `hsl(${hue.toFixed(0)} 90% ${(62 - t * 6).toFixed(0)}%)`;
   },

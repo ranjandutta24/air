@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, output, signal } from '@ang
 import { SettingsService } from '../core/settings.service';
 import { FALLBACK, LocationService } from '../core/location.service';
 import { NotifyService } from '../core/notify.service';
+import { SoundService } from '../core/sound.service';
 import { Provider, Settings } from '../core/models';
 
 @Component({
@@ -49,6 +50,39 @@ import { Provider, Settings } from '../core/models';
     </section>
 
     <section class="group">
+      <h3>Sound</h3>
+      <label class="check"><input type="checkbox" [checked]="s.radarSound" (change)="toggleSound($event)" /> Radar sound — sweep ping + a blip for each aircraft, panned left/right by direction, pitched by altitude</label>
+      <label class="check"><input type="checkbox" [checked]="s.ambience" [disabled]="!s.radarSound" (change)="bool('ambience', $event)" /> Scope room ambience (low hum)</label>
+      <label class="check"><input type="checkbox" [checked]="s.notifySound" (change)="toggleChime($event)" /> Chime on alerts</label>
+      <label class="field"><span>Volume <b class="mono">{{ (s.volume * 100) | number: '1.0-0' }}%</b></span>
+        <input type="range" min="0" max="1" step="0.05" [value]="s.volume" (input)="num('volume', $event)" /></label>
+      <label class="field"><span>Sweep speed <b class="mono">{{ s.sweepSec }} s / turn</b></span>
+        <input type="range" min="2" max="10" step="1" [value]="s.sweepSec" (input)="num('sweepSec', $event)" /></label>
+      <div class="row">
+        <button class="btn ghost small" (click)="test('blip')">▶ Test blip</button>
+        <button class="btn ghost small" (click)="test('rare')">▶ Test alert chime</button>
+        <button class="btn ghost small" (click)="test('alert')">▶ Test emergency</button>
+      </div>
+    </section>
+
+    <section class="group">
+      <h3>Theme</h3>
+      <div class="themes" role="radiogroup" aria-label="Theme">
+        <button class="theme-card" role="radio" [attr.aria-checked]="s.theme === 'blue'" [class.on]="s.theme === 'blue'" (click)="cfg.patch({ theme: 'blue' })">
+          <span class="swatch blue" aria-hidden="true"></span><b>Midnight Blue</b><small>Default · deep navy glass</small>
+        </button>
+        <button class="theme-card" role="radio" [attr.aria-checked]="s.theme === 'phosphor'" [class.on]="s.theme === 'phosphor'" (click)="cfg.patch({ theme: 'phosphor' })">
+          <span class="swatch phosphor" aria-hidden="true"></span><b>Phosphor Green</b><small>Black + green radar scope, CRT scanlines</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="group">
+      <h3>Display</h3>
+      <label class="check"><input type="checkbox" [checked]="s.trails" (change)="bool('trails', $event)" /> Show flight trails on the radar</label>
+    </section>
+
+    <section class="group">
       <h3>Data source</h3>
       <div class="seg" role="radiogroup">
         @for (p of providers; track p.id) {
@@ -69,7 +103,6 @@ import { Provider, Settings } from '../core/models';
       <label class="field"><span>Watchlist — callsigns, flight numbers, registrations, type or airline codes</span>
         <input type="text" placeholder="e.g. UAE, A388, VT-ANA, AI101" [value]="s.watchlist" (change)="text('watchlist', $event)" /></label>
       <div class="row">
-        <label class="check"><input type="checkbox" [checked]="s.notifySound" (change)="bool('notifySound', $event)" /> Sound</label>
         <label class="check"><input type="checkbox" [checked]="s.notifyBrowser" (change)="bool('notifyBrowser', $event)" /> System notifications when tab is in background</label>
       </div>
       @if (s.notifyBrowser && notify.permission() !== 'granted') {
@@ -79,7 +112,27 @@ import { Provider, Settings } from '../core/models';
       }
     </section>
 
-    <button class="btn ghost small" (click)="cfg.reset()">Reset to defaults</button>
+    <section class="group">
+      <h3>Keyboard shortcuts</h3>
+      <dl class="keys">
+        <div><dt><kbd>R</kbd></dt><dd>Refresh now</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Pause / resume</dd></div>
+        <div><dt><kbd>V</kbd></dt><dd>Radar ↔ sky view</dd></div>
+        <div><dt><kbd>S</kbd></dt><dd>Radar sound on/off</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>Full-screen scope</dd></div>
+        <div><dt><kbd>L</kbd></dt><dd>Logbook</dd></div>
+        <div><dt><kbd>T</kbd></dt><dd>Switch theme</dd></div>
+        <div><dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous aircraft</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
+        <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom range</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close panel</dd></div>
+      </dl>
+    </section>
+
+    <div class="row">
+      <button class="btn ghost small" (click)="share()">{{ copied() ? '✓ Link copied' : '⧉ Copy link to this location' }}</button>
+      <button class="btn ghost small" (click)="cfg.reset()">Reset to defaults</button>
+    </div>
   `,
   imports: [DecimalPipe],
 })
@@ -87,6 +140,8 @@ export class SettingsPanelComponent {
   protected cfg = inject(SettingsService);
   protected loc = inject(LocationService);
   protected notify = inject(NotifyService);
+  protected sound = inject(SoundService);
+  protected copied = signal(false);
   readonly close = output<void>();
   protected locMsg = signal('');
 
@@ -105,6 +160,39 @@ export class SettingsPanelComponent {
   }
   protected text(k: keyof Settings, e: Event) {
     this.cfg.patch({ [k]: (e.target as HTMLInputElement).value } as Partial<Settings>);
+  }
+  protected toggleSound(e: Event) {
+    const on = (e.target as HTMLInputElement).checked;
+    if (on) this.sound.unlock();
+    this.cfg.patch({ radarSound: on });
+  }
+  protected toggleChime(e: Event) {
+    const on = (e.target as HTMLInputElement).checked;
+    if (on) {
+      this.sound.unlock();
+      this.sound.chime('rare');
+    }
+    this.cfg.patch({ notifySound: on });
+  }
+  protected test(kind: 'blip' | 'rare' | 'alert') {
+    this.sound.unlock();
+    if (kind === 'blip') {
+      const was = this.cfg.settings().radarSound;
+      if (!was) this.cfg.patch({ radarSound: true });
+      [270, 0, 90].forEach((b, i) => setTimeout(() => this.sound.blip(b, 8000 + i * 14000, 0.8, i === 2), i * 260));
+      if (!was) setTimeout(() => this.cfg.patch({ radarSound: false }), 900);
+    } else this.sound.chime(kind);
+  }
+  protected async share() {
+    const l = this.loc.location();
+    const url = `${location.origin}${location.pathname}?lat=${l.lat.toFixed(4)}&lon=${l.lon.toFixed(4)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      prompt('Copy this link', url);
+    }
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 2000);
   }
   protected setProvider(p: Provider) {
     this.cfg.patch({ provider: p });

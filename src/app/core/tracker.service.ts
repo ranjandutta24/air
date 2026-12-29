@@ -5,7 +5,8 @@ import { LocationService } from './location.service';
 import { SettingsService } from './settings.service';
 import { NotifyService } from './notify.service';
 import { bearingDeg, closestApproach, destination, distanceKm, elevationDeg, slantKm } from './geo';
-import { EMERGENCY_SQUAWKS, RARE_TYPES, airlineName, modelName } from './lookups';
+import { EMERGENCY_SQUAWKS, RARE_TYPES, airlineName, isHeavy, modelName } from './lookups';
+import { LogbookService } from './logbook.service';
 
 @Injectable({ providedIn: 'root' })
 export class TrackerService {
@@ -13,6 +14,10 @@ export class TrackerService {
   private loc = inject(LocationService);
   private cfg = inject(SettingsService);
   private notify = inject(NotifyService);
+  private logbook = inject(LogbookService);
+
+  /** position history per aircraft id, oldest first */
+  private history = signal(new Map<string, { pts: [number, number][]; at: number }>());
 
   private raw = signal<Aircraft[]>([]);
   /** 1 Hz clock used for dead-reckoning between polls and for the countdown. */
@@ -31,6 +36,7 @@ export class TrackerService {
     const me = this.loc.location();
     const s = this.cfg.settings();
     const nowS = this.now() / 1000;
+    const hist = this.history();
     const out: ViewAircraft[] = [];
     for (const a of this.raw()) {
       if (s.hideGround && a.onGround) continue;
@@ -49,6 +55,8 @@ export class TrackerService {
         modelName: modelName(a.typeCode, a.descr),
         interesting: [],
         overhead: !a.onGround && distKm <= s.overheadKm,
+        trail: hist.get(a.id)?.pts ?? [],
+        heavy: isHeavy(a.typeCode),
       };
       v.interesting = reasons(v, s);
       out.push(v);
@@ -85,12 +93,15 @@ export class TrackerService {
     try {
       const res = await this.data.fetchNearby(me.lat, me.lon, s.radiusKm, s.provider);
       this.raw.set(res.aircraft);
+      this.pushHistory(res.aircraft);
       this.source.set(res.source);
       this.note.set(res.note ?? '');
       this.error.set('');
       this.lastUpdated.set(Date.now());
       this.now.set(Date.now());
-      this.notify.check(this.aircraft());
+      const view = this.aircraft();
+      this.notify.check(view);
+      this.logbook.record(view);
     } catch (e) {
       this.error.set(`Couldn't load flights: ${(e as Error).message}. Check that the dev server / server.js proxy is running, or switch the data source to Demo in Settings.`);
     } finally {
@@ -98,6 +109,21 @@ export class TrackerService {
       this.loading.set(false);
       this.nextAt.set(Date.now() + this.cfg.settings().refreshSec * 1000);
     }
+  }
+
+  private pushHistory(list: Aircraft[]) {
+    const now = Date.now();
+    const next = new Map(this.history());
+    for (const a of list) {
+      if (a.onGround) continue;
+      const h = next.get(a.id);
+      const pts = h ? [...h.pts] : [];
+      const last = pts[pts.length - 1];
+      if (!last || Math.abs(last[0] - a.lat) > 1e-4 || Math.abs(last[1] - a.lon) > 1e-4) pts.push([a.lat, a.lon]);
+      next.set(a.id, { pts: pts.slice(-30), at: now });
+    }
+    for (const [k, v] of next) if (now - v.at > 5 * 60_000) next.delete(k);
+    this.history.set(next);
   }
 
   togglePause() {

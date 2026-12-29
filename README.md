@@ -1,6 +1,6 @@
 # What's Flying Over Me?
 
-Angular 21 web app (Node 20.19+ or 22.12+) that shows the aircraft overhead and nearby right now — airline, model, altitude,
+Angular 22 web app that shows the aircraft overhead and nearby right now — airline, model, altitude,
 direction, distance, "where to look" in the sky, and alerts for interesting aircraft.
 
 ## Run it
@@ -43,13 +43,35 @@ The browser can't call these hosts directly (CORS), which is why both `ng serve`
   anything overhead, low flyers, and your own watchlist (callsign / flight no / reg / type / airline code).
   Each aircraft+reason alerts at most once per 30 min.
 
+## Premium extras
+
+- **Radar sound** (speaker button or <kbd>S</kbd>): synthesised with Web Audio, no audio files. You hear a soft sonar ping every
+  sweep and a blip each time the beam crosses an aircraft. Blips are panned left/right by direction, pitched by altitude and
+  louder when close; interesting aircraft double-blip. Optional low "scope room" ambience, alert chimes, volume and sweep speed
+  are in Settings → Sound.
+- **Live sweep**: the beam lights each contact, which then fades like a phosphor scope until the next pass.
+- **Sky dome view** (<kbd>V</kbd>): what you'd see lying on your back looking up. The centre is overhead, the edge is the horizon.
+- **Flight trails** behind each aircraft, range chips (10–200 km), and a full-screen scope with HUD (<kbd>F</kbd>).
+- **Search, filters and sorting** in the list (Interesting, Wide-body, Climbing, Descending, Military), plus a NEW badge
+  for aircraft that just entered range.
+- **Spotter's logbook** (<kbd>L</kbd>): every aircraft that came within range is saved on this device, with closest pass,
+  highest altitude, counts by type and airline, and CSV export.
+- One-click **watchlist** from the detail panel, a shareable location link, and keyboard shortcuts
+  (R, Space, V, S, F, L, J/K, /, +/−, Esc).
+
+## Themes
+
+Settings → Theme (or press <kbd>T</kbd>): **Midnight Blue** (default) or **Phosphor Green**, a black and green radar-scope
+look with CRT scanlines and a green altitude ramp. Your choice is saved and applied before the page draws, so it doesn't flash.
+
 ## Code map
 
 ```
 src/app/core/   models, geo math (haversine, bearing, elevation, CPA), lookup tables,
                 flight-data.service (FR24 / adsb.lol / demo parsers), tracker.service (polling + derived state),
-                location, settings (localStorage), notify
-src/app/ui/     radar, aircraft-list, detail, settings-panel, toasts, fmt helpers
+                location, settings (localStorage), notify, sound (Web Audio engine), logbook
+src/app/ui/     radar (rAF sweep + blips), aircraft-list, detail, settings-panel, logbook-panel, toasts, fmt
+public/fonts/   self-hosted Manrope + JetBrains Mono (variable woff2)
 src/styles.scss all styling (global tokens)
 proxy.conf.json dev proxy · server.js production server + proxy
 ```

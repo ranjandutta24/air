@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { ViewAircraft } from './models';
 import { SettingsService } from './settings.service';
 import { compass } from './geo';
+import { SoundService } from './sound.service';
 
 export interface Toast {
   id: number;
@@ -16,9 +17,9 @@ const COOLDOWN_MS = 30 * 60_000;
 @Injectable({ providedIn: 'root' })
 export class NotifyService {
   private settings = inject(SettingsService);
+  private sound = inject(SoundService);
   private seen = new Map<string, number>();
   private nextId = 1;
-  private audio?: AudioContext;
   readonly toasts = signal<Toast[]>([]);
   readonly permission = signal<NotificationPermission | 'unsupported'>(
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
@@ -78,7 +79,7 @@ export class NotifyService {
   private push(t: Toast) {
     this.toasts.update((list) => [t, ...list].slice(0, 3));
     setTimeout(() => this.dismiss(t.id), 9_000);
-    if (this.settings.settings().notifySound) this.beep(t.tone === 'alert');
+    if (this.settings.settings().notifySound) this.sound.chime(t.tone);
   }
 
   private browser(title: string, body: string, tag: string) {
@@ -88,22 +89,6 @@ export class NotifyService {
       new Notification(title, { body, tag, icon: 'favicon.ico' });
     } catch {
       /* some mobile browsers require a service worker; the in-app toast still shows */
-    }
-  }
-
-  private beep(urgent: boolean) {
-    try {
-      this.audio ??= new AudioContext();
-      const ctx = this.audio, o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = urgent ? 880 : 660;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
-      o.connect(g).connect(ctx.destination);
-      o.start();
-      o.stop(ctx.currentTime + 0.4);
-    } catch {
-      /* ignore */
     }
   }
 }

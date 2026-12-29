@@ -83,3 +83,9 @@ export function airlineName(icao: string, callsign: string): string {
 export function modelName(typeCode: string, descr?: string): string {
   return TYPES[typeCode] || descr || typeCode || '';
 }
+
+/** Wide-body / heavy categories (wake category H or J, plus big military lifters). */
+const HEAVY_RE = /^(A3[0-4]\d|A35K|A359|A388|B74|B76|B77|B78|MD11|DC10|IL76|IL96|A124|A225|C17|C5M|A400|B52|K35R|E3TF|KC10|A3ST|A337)/;
+export function isHeavy(typeCode: string): boolean {
+  return !!typeCode && HEAVY_RE.test(typeCode) && !/^A31|^A32/.test(typeCode);
+}

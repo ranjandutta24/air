@@ -1,9 +1,14 @@
+@let s = cfg.settings();
 <header class="topbar">
   <div class="brand">
-    <svg viewBox="-10 -10 20 20" aria-hidden="true" class="logo"><circle r="9" /><path d="M0,-7 L1.3,-2 L7,1.2 L7,2.6 L1.3,1.2 L1,5 L3,6.4 L3,7.3 L0,6.5 L-3,7.3 L-3,6.4 L-1,5 L-1.3,1.2 L-7,2.6 L-7,1.2 L-1.3,-2 Z" transform="rotate(45) scale(.8)" /></svg>
-    <div>
-      <h1>What's Flying Over Me?</h1>
-      <button class="loc-chip" (click)="openSettings()" [attr.aria-label]="'Location: ' + loc.location().label + '. Change'">
+    <svg viewBox="-12 -12 24 24" aria-hidden="true" class="logo">
+      <circle r="10.5" class="l-ring" /><circle r="6.5" class="l-ring2" />
+      <path class="l-sweep" d="M0,0 L0,-10.5 A10.5,10.5 0 0,1 7.4,-7.4 Z" />
+      <path class="l-plane" d="M0,-7 L1.3,-2 L7,1.2 L7,2.6 L1.3,1.2 L1,5 L3,6.4 L3,7.3 L0,6.5 L-3,7.3 L-3,6.4 L-1,5 L-1.3,1.2 L-7,2.6 L-7,1.2 L-1.3,-2 Z" transform="rotate(45) scale(.62)" />
+    </svg>
+    <div class="brand-text">
+      <h1>What's Flying <span>Over Me?</span></h1>
+      <button class="loc-chip" (click)="open('settings')" [attr.aria-label]="'Location: ' + loc.location().label + '. Change'">
         <span class="dot" [class.live]="loc.state() === 'ok'"></span>
         {{ loc.state() === 'locating' ? 'Finding you…' : loc.location().label }}
         <span class="mono muted">{{ loc.location().lat.toFixed(2) }}, {{ loc.location().lon.toFixed(2) }}</span>
@@ -11,82 +16,152 @@
     </div>
   </div>
   <div class="status">
+    <span class="live-pill" [class.paused]="t.paused()" [class.err]="!!t.error()">
+      <i></i>{{ t.error() ? 'OFFLINE' : t.paused() ? 'PAUSED' : 'LIVE' }}
+    </span>
     <span class="src" [class]="'src ' + (t.source() ?? 'none')">{{ sourceLabel() }}</span>
     <span class="timing muted small mono" aria-live="off">
-      @if (t.loading()) { updating… } @else if (t.paused()) { paused · {{ ago() }} } @else { {{ ago() }} · next {{ countdown() }}s }
+      @if (t.loading()) { updating… } @else if (t.paused()) { {{ ago() }} } @else { {{ ago() }} · {{ countdown() }}s }
     </span>
-    <button class="icon-btn" (click)="t.togglePause()" [attr.aria-label]="t.paused() ? 'Resume live updates' : 'Pause live updates'">{{ t.paused() ? '▶' : '❚❚' }}</button>
-    <button class="icon-btn" (click)="t.refresh()" aria-label="Refresh now" [disabled]="t.loading()">↻</button>
-    <button class="btn settings-btn" (click)="openSettings()" aria-label="Settings"><span class="gear" aria-hidden="true">⚙</span><span class="lbl">Settings</span></button>
+    <div class="tool-group">
+      <button class="icon-btn" (click)="toggleSound()" [class.on]="s.radarSound"
+              [attr.aria-label]="s.radarSound ? 'Mute radar sound' : 'Turn on radar sound'" [attr.aria-pressed]="s.radarSound" title="Radar sound (S)">
+        @if (s.radarSound) {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" class="stroke" /></svg>
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l5 6M22 9l-5 6" class="stroke" /></svg>
+        }
+      </button>
+      <button class="icon-btn" (click)="t.togglePause()" [attr.aria-label]="t.paused() ? 'Resume live updates' : 'Pause live updates'" title="Pause (Space)">{{ t.paused() ? '▶' : '❚❚' }}</button>
+      <button class="icon-btn refresh" (click)="t.refresh()" aria-label="Refresh now" [disabled]="t.loading()" title="Refresh (R)">
+        <svg viewBox="0 0 36 36" class="ring-progress" aria-hidden="true"><circle r="15" cx="18" cy="18" [style.stroke-dashoffset]="94.25 * (1 - progress())" /></svg>
+        <span [class.spin]="t.loading()">↻</span>
+      </button>
+      <button class="icon-btn" (click)="open('logbook')" [class.on]="panel() === 'logbook'" aria-label="Logbook" title="Logbook (L)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stroke" d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z M9 8h7M9 12h7" /></svg>
+      </button>
+      <button class="btn settings-btn" (click)="open('settings')" aria-label="Settings"><span class="gear" aria-hidden="true">⚙</span><span class="lbl">Settings</span></button>
+    </div>
   </div>
 </header>
 
 @if (t.error()) { <div class="banner error" role="alert">{{ t.error() }}</div> }
 @if (t.note() && !t.error()) { <div class="banner">{{ t.note() }}</div> }
-@if (loc.message()) { <div class="banner">{{ loc.message() }} <button class="link" (click)="openSettings()">Set location</button></div> }
+@if (loc.message()) { <div class="banner">{{ loc.message() }} <button class="link" (click)="open('settings')">Set location</button></div> }
 
-<main class="layout" [class.with-panel]="selected() || showSettings()">
+<main class="layout" [class.with-panel]="selected() || panel() !== 'none'">
   <section class="hero">
-    @if (t.overhead().length) {
-      <div class="eyebrow hot">Right above you · within {{ cfg.settings().overheadKm }} km</div>
-      <div class="overhead">
-        @for (a of t.overhead().slice(0, 3); track a.id) {
-          <button class="over-card" (click)="select(a.id)">
-            <strong class="mono">{{ fmt.name(a) }}</strong>
-            <span>{{ a.airlineName || 'Unknown operator' }} · {{ a.modelName || a.typeCode || 'Unknown type' }}</span>
-            <span class="mono muted">{{ fmt.alt(a) }} · {{ fmt.km(a.distKm) }} {{ fmt.dir(a.bearing) }}</span>
-          </button>
-        }
-      </div>
-    } @else if (nearest(); as n) {
-      <div class="eyebrow">Nothing directly overhead — nearest aircraft</div>
-      <button class="nearest" (click)="select(n.id)">
-        <span class="big mono">{{ fmt.name(n) }}</span>
-        <span>{{ n.airlineName || 'Unknown operator' }} · {{ n.modelName || 'Unknown type' }}</span>
-        <span class="mono muted">{{ fmt.km(n.distKm) }} {{ fmt.dir(n.bearing) }} · {{ fmt.alt(n) }} · {{ fmt.approach(n) }}</span>
-      </button>
-    } @else {
-      <div class="eyebrow">Scanning the sky…</div>
-      <p class="muted">{{ t.lastUpdated() ? 'No aircraft within ' + cfg.settings().radiusKm + ' km.' : 'Loading live traffic.' }}</p>
-    }
+    <div class="hero-main">
+      @if (t.overhead().length) {
+        <div class="eyebrow hot"><i class="beacon"></i> Right above you · within {{ s.overheadKm }} km</div>
+        <div class="overhead">
+          @for (a of t.overhead().slice(0, 3); track a.id) {
+            <button class="over-card" (click)="select(a.id)">
+              <strong class="mono">{{ fmt.name(a) }}</strong>
+              <span>{{ a.airlineName || 'Unknown operator' }} · {{ a.modelName || a.typeCode || 'Unknown type' }}</span>
+              <span class="mono muted">{{ fmt.alt(a) }} · {{ fmt.km(a.distKm) }} {{ fmt.dir(a.bearing) }} · {{ a.elevationDeg | number: '1.0-0' }}° up</span>
+            </button>
+          }
+        </div>
+      } @else if (nearest(); as n) {
+        <div class="eyebrow">Nothing directly overhead — nearest aircraft</div>
+        <button class="nearest" (click)="select(n.id)">
+          <span class="big mono">{{ fmt.name(n) }}</span>
+          <span>{{ n.airlineName || 'Unknown operator' }} · {{ n.modelName || 'Unknown type' }}</span>
+          <span class="mono muted">{{ fmt.km(n.distKm) }} {{ fmt.dir(n.bearing) }} · {{ fmt.alt(n) }} · {{ fmt.approach(n) }}</span>
+        </button>
+      } @else {
+        <div class="eyebrow">Scanning the sky…</div>
+        <p class="muted">{{ t.lastUpdated() ? 'No aircraft within ' + s.radiusKm + ' km.' : 'Loading live traffic.' }}</p>
+      }
+    </div>
     <dl class="kpis">
       <div><dt>In range</dt><dd class="mono">{{ stats().count }}</dd></div>
       <div><dt>Interesting</dt><dd class="mono hot">{{ stats().interesting }}</dd></div>
       <div><dt>Highest</dt><dd class="mono">{{ stats().highest ? fmt.alt(stats().highest!) : '—' }}</dd></div>
       <div><dt>Fastest</dt><dd class="mono">{{ stats().fastest ? (stats().fastest!.gsKt | number: '1.0-0') + ' kt' : '—' }}</dd></div>
+      <div class="kpi-link"><dt>Logbook</dt><dd class="mono"><button class="link-plain" (click)="open('logbook')">{{ log.stats().total | number }}</button></dd></div>
     </dl>
   </section>
 
-  <section class="panel radar-panel">
+  <section class="panel radar-panel" #scope [class.fs]="isFullscreen()">
     <div class="panel-head">
-      <h2>Sky radar</h2>
-      <span class="muted small">{{ cfg.settings().radiusKm }} km · north up</span>
+      <div class="seg-mini" role="tablist" aria-label="View">
+        <button role="tab" [class.on]="s.view === 'map'" [attr.aria-selected]="s.view === 'map'" (click)="setView('map')">Radar</button>
+        <button role="tab" [class.on]="s.view === 'sky'" [attr.aria-selected]="s.view === 'sky'" (click)="setView('sky')">Sky dome</button>
+      </div>
+      <div class="head-tools">
+        @if (s.view === 'map') {
+          <div class="range-chips" role="group" aria-label="Range">
+            @for (r of ranges; track r) {
+              <button [class.on]="s.radiusKm === r" (click)="setRange(r)">{{ r }}</button>
+            }
+            <span class="muted small">km</span>
+          </div>
+        }
+        <button class="icon-btn sm" (click)="toggleFullscreen()" [attr.aria-label]="isFullscreen() ? 'Exit full screen' : 'Full-screen scope'" title="Full screen (F)">
+          {{ isFullscreen() ? '⤡' : '⤢' }}
+        </button>
+      </div>
     </div>
-    <sw-radar [aircraft]="t.aircraft()" [radiusKm]="cfg.settings().radiusKm" [overheadKm]="cfg.settings().overheadKm"
-              [selectedId]="selectedId()" (select)="select($event)" />
+    <div class="scope-wrap">
+      <sw-radar [aircraft]="t.aircraft()" [radiusKm]="s.radiusKm" [overheadKm]="s.overheadKm" [selectedId]="selectedId()"
+                [center]="loc.location()" [mode]="s.view" [showTrails]="s.trails" [sweepSec]="s.sweepSec" (select)="select($event)" />
+      @if (booting()) {
+        <div class="boot" aria-live="polite">
+          <div class="boot-lines mono">
+            <span>◉ ACQUIRING POSITION…</span>
+            <span>◉ CONTACTING {{ s.provider === 'demo' ? 'SIMULATOR' : 'FEED' }}…</span>
+            <span>◉ SCANNING {{ s.radiusKm }} KM</span>
+          </div>
+        </div>
+      }
+      @if (focus(); as f) {
+        <div class="hud mono">
+          <div class="hud-k">{{ selected() ? 'TRACKING' : 'NEAREST' }}</div>
+          <div class="hud-name">{{ fmt.name(f) }}</div>
+          <div>{{ f.airlineName || '—' }} · {{ f.typeCode || '—' }}</div>
+          <div>{{ fmt.alt(f) }} · {{ f.gsKt | number: '1.0-0' }} kt · HDG {{ f.track | number: '1.0-0' }}°</div>
+          <div>{{ fmt.km(f.distKm) }} {{ fmt.dir(f.bearing) }} · EL {{ f.elevationDeg | number: '1.0-0' }}°</div>
+        </div>
+        <div class="hud hud-r mono">
+          <div class="hud-k">{{ clock() }}</div>
+          <div>{{ stats().count }} CONTACTS</div>
+          <div>{{ s.view === 'map' ? 'RNG ' + s.radiusKm + ' KM' : 'SKY DOME' }}</div>
+        </div>
+      }
+    </div>
     <div class="legend small muted">
-      <span>Altitude</span><span class="ramp" aria-hidden="true"></span><span class="mono">0</span><span class="mono">20k</span><span class="mono">40k ft</span>
+      @if (s.view === 'sky') {
+        <span>As seen looking straight up · centre = overhead · edge = horizon · east/west mirrored</span>
+      } @else {
+        <span>Altitude</span><span class="ramp" aria-hidden="true"></span><span class="mono">0</span><span class="mono">20k</span><span class="mono">40k ft</span>
+      }
     </div>
   </section>
 
   <section class="panel list-panel">
     <div class="panel-head">
       <h2>Nearby aircraft</h2>
-      <span class="muted small">nearest first</span>
+      <span class="muted small kbd-hint"><kbd>J</kbd><kbd>K</kbd> to step</span>
     </div>
-    <sw-aircraft-list [aircraft]="t.aircraft()" [radiusKm]="cfg.settings().radiusKm" [selectedId]="selectedId()" (select)="select($event)" />
+    <sw-aircraft-list [aircraft]="t.aircraft()" [radiusKm]="s.radiusKm" [selectedId]="selectedId()" (select)="select($event)" />
   </section>
 </main>
 
 @if (selected(); as a) {
   <aside class="sheet" aria-label="Aircraft details"><sw-detail [aircraft]="a" (close)="selectedId.set(null)" /></aside>
 }
-@if (showSettings()) {
-  <aside class="sheet" aria-label="Settings"><sw-settings (close)="showSettings.set(false)" /></aside>
+@if (panel() === 'settings') {
+  <aside class="sheet" aria-label="Settings"><sw-settings (close)="panel.set('none')" /></aside>
+}
+@if (panel() === 'logbook') {
+  <aside class="sheet" aria-label="Logbook"><sw-logbook (close)="panel.set('none')" /></aside>
 }
 
-<div [class.with-sheet]="selected() || showSettings()"><sw-toasts (open)="select($event)" /></div>
+<div [class.with-sheet]="selected() || panel() !== 'none'"><sw-toasts (open)="select($event)" /></div>
 
 <footer class="foot muted small">
   Live positions from {{ sourceLabel() }}. Distances are from your device's location; "closest approach" assumes the aircraft holds its current course and speed. Not for navigation.
+  <span class="kbd-hint">Keyboard shortcuts are listed in Settings.</span>
 </footer>

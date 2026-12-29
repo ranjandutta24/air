@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource } from '@angular/core';
 import { ViewAircraft } from '../core/models';
 import { FlightDataService } from '../core/flight-data.service';
+import { SettingsService } from '../core/settings.service';
 import { compassWords } from '../core/geo';
 import { fmt } from './fmt';
 
@@ -73,6 +74,7 @@ import { fmt } from './fmt';
     </dl>
 
     <div class="links">
+      <button class="btn" [class.on]="watched()" (click)="toggleWatch()">{{ watched() ? '★ On watchlist' : '☆ Add to watchlist' }}</button>
       @if (a.source === 'fr24') {
         <a class="btn ghost" [href]="'https://www.flightradar24.com/' + (a.callsign || a.registration) + '/' + a.id" target="_blank" rel="noopener">Open on Flightradar24 ↗</a>
       }
@@ -86,6 +88,7 @@ import { fmt } from './fmt';
 })
 export class DetailComponent {
   private data = inject(FlightDataService);
+  private cfg = inject(SettingsService);
   readonly aircraft = input.required<ViewAircraft>();
   readonly close = output<void>();
   protected readonly fmt = fmt;
@@ -97,6 +100,19 @@ export class DetailComponent {
     params: () => ({ id: this.key() }),
     loader: () => this.data.details(this.aircraft()),
   });
+
+  private readonly watchKey = computed(() => {
+    const a = this.aircraft();
+    return (a.registration || a.callsign || a.hex).toUpperCase();
+  });
+  protected readonly watched = computed(() =>
+    this.cfg.settings().watchlist.toUpperCase().split(/[,\s]+/).includes(this.watchKey()));
+  protected toggleWatch() {
+    const key = this.watchKey();
+    const list = this.cfg.settings().watchlist.split(/[,\s]+/).map((t) => t.trim()).filter(Boolean);
+    const next = this.watched() ? list.filter((t) => t.toUpperCase() !== key) : [...list, key];
+    this.cfg.patch({ watchlist: next.join(', ') });
+  }
 
   protected readonly words = computed(() => compassWords(this.aircraft().bearing));
   protected readonly sourceName = computed(() =>
