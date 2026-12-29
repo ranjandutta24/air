@@ -1,0 +1,30 @@
+{
+  "/api/fr24/feed": {
+    "target": "https://data-cloud.flightradar24.com",
+    "secure": true,
+    "changeOrigin": true,
+    "pathRewrite": { "^/api/fr24/feed": "/zones/fcgi/feed.js" },
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "Origin": "https://www.flightradar24.com",
+      "Referer": "https://www.flightradar24.com/"
+    }
+  },
+  "/api/fr24/details": {
+    "target": "https://data-live.flightradar24.com",
+    "secure": true,
+    "changeOrigin": true,
+    "pathRewrite": { "^/api/fr24/details": "/clickhandler/" },
+    "headers": {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "Origin": "https://www.flightradar24.com",
+      "Referer": "https://www.flightradar24.com/"
+    }
+  },
+  "/api/adsb": {
+    "target": "https://api.adsb.lol",
+    "secure": true,
+    "changeOrigin": true,
+    "pathRewrite": { "^/api/adsb": "" }
+  }
+}

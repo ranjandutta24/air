@@ -1,0 +1,92 @@
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="-10 -10 20 20" aria-hidden="true" class="logo"><circle r="9" /><path d="M0,-7 L1.3,-2 L7,1.2 L7,2.6 L1.3,1.2 L1,5 L3,6.4 L3,7.3 L0,6.5 L-3,7.3 L-3,6.4 L-1,5 L-1.3,1.2 L-7,2.6 L-7,1.2 L-1.3,-2 Z" transform="rotate(45) scale(.8)" /></svg>
+    <div>
+      <h1>What's Flying Over Me?</h1>
+      <button class="loc-chip" (click)="openSettings()" [attr.aria-label]="'Location: ' + loc.location().label + '. Change'">
+        <span class="dot" [class.live]="loc.state() === 'ok'"></span>
+        {{ loc.state() === 'locating' ? 'Finding you…' : loc.location().label }}
+        <span class="mono muted">{{ loc.location().lat.toFixed(2) }}, {{ loc.location().lon.toFixed(2) }}</span>
+      </button>
+    </div>
+  </div>
+  <div class="status">
+    <span class="src" [class]="'src ' + (t.source() ?? 'none')">{{ sourceLabel() }}</span>
+    <span class="timing muted small mono" aria-live="off">
+      @if (t.loading()) { updating… } @else if (t.paused()) { paused · {{ ago() }} } @else { {{ ago() }} · next {{ countdown() }}s }
+    </span>
+    <button class="icon-btn" (click)="t.togglePause()" [attr.aria-label]="t.paused() ? 'Resume live updates' : 'Pause live updates'">{{ t.paused() ? '▶' : '❚❚' }}</button>
+    <button class="icon-btn" (click)="t.refresh()" aria-label="Refresh now" [disabled]="t.loading()">↻</button>
+    <button class="btn settings-btn" (click)="openSettings()" aria-label="Settings"><span class="gear" aria-hidden="true">⚙</span><span class="lbl">Settings</span></button>
+  </div>
+</header>
+
+@if (t.error()) { <div class="banner error" role="alert">{{ t.error() }}</div> }
+@if (t.note() && !t.error()) { <div class="banner">{{ t.note() }}</div> }
+@if (loc.message()) { <div class="banner">{{ loc.message() }} <button class="link" (click)="openSettings()">Set location</button></div> }
+
+<main class="layout" [class.with-panel]="selected() || showSettings()">
+  <section class="hero">
+    @if (t.overhead().length) {
+      <div class="eyebrow hot">Right above you · within {{ cfg.settings().overheadKm }} km</div>
+      <div class="overhead">
+        @for (a of t.overhead().slice(0, 3); track a.id) {
+          <button class="over-card" (click)="select(a.id)">
+            <strong class="mono">{{ fmt.name(a) }}</strong>
+            <span>{{ a.airlineName || 'Unknown operator' }} · {{ a.modelName || a.typeCode || 'Unknown type' }}</span>
+            <span class="mono muted">{{ fmt.alt(a) }} · {{ fmt.km(a.distKm) }} {{ fmt.dir(a.bearing) }}</span>
+          </button>
+        }
+      </div>
+    } @else if (nearest(); as n) {
+      <div class="eyebrow">Nothing directly overhead — nearest aircraft</div>
+      <button class="nearest" (click)="select(n.id)">
+        <span class="big mono">{{ fmt.name(n) }}</span>
+        <span>{{ n.airlineName || 'Unknown operator' }} · {{ n.modelName || 'Unknown type' }}</span>
+        <span class="mono muted">{{ fmt.km(n.distKm) }} {{ fmt.dir(n.bearing) }} · {{ fmt.alt(n) }} · {{ fmt.approach(n) }}</span>
+      </button>
+    } @else {
+      <div class="eyebrow">Scanning the sky…</div>
+      <p class="muted">{{ t.lastUpdated() ? 'No aircraft within ' + cfg.settings().radiusKm + ' km.' : 'Loading live traffic.' }}</p>
+    }
+    <dl class="kpis">
+      <div><dt>In range</dt><dd class="mono">{{ stats().count }}</dd></div>
+      <div><dt>Interesting</dt><dd class="mono hot">{{ stats().interesting }}</dd></div>
+      <div><dt>Highest</dt><dd class="mono">{{ stats().highest ? fmt.alt(stats().highest!) : '—' }}</dd></div>
+      <div><dt>Fastest</dt><dd class="mono">{{ stats().fastest ? (stats().fastest!.gsKt | number: '1.0-0') + ' kt' : '—' }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel radar-panel">
+    <div class="panel-head">
+      <h2>Sky radar</h2>
+      <span class="muted small">{{ cfg.settings().radiusKm }} km · north up</span>
+    </div>
+    <sw-radar [aircraft]="t.aircraft()" [radiusKm]="cfg.settings().radiusKm" [overheadKm]="cfg.settings().overheadKm"
+              [selectedId]="selectedId()" (select)="select($event)" />
+    <div class="legend small muted">
+      <span>Altitude</span><span class="ramp" aria-hidden="true"></span><span class="mono">0</span><span class="mono">20k</span><span class="mono">40k ft</span>
+    </div>
+  </section>
+
+  <section class="panel list-panel">
+    <div class="panel-head">
+      <h2>Nearby aircraft</h2>
+      <span class="muted small">nearest first</span>
+    </div>
+    <sw-aircraft-list [aircraft]="t.aircraft()" [radiusKm]="cfg.settings().radiusKm" [selectedId]="selectedId()" (select)="select($event)" />
+  </section>
+</main>
+
+@if (selected(); as a) {
+  <aside class="sheet" aria-label="Aircraft details"><sw-detail [aircraft]="a" (close)="selectedId.set(null)" /></aside>
+}
+@if (showSettings()) {
+  <aside class="sheet" aria-label="Settings"><sw-settings (close)="showSettings.set(false)" /></aside>
+}
+
+<div [class.with-sheet]="selected() || showSettings()"><sw-toasts (open)="select($event)" /></div>
+
+<footer class="foot muted small">
+  Live positions from {{ sourceLabel() }}. Distances are from your device's location; "closest approach" assumes the aircraft holds its current course and speed. Not for navigation.
+</footer>
